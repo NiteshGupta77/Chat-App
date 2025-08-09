@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Real-Time Chat</title>
+<style>
+  /* Reset & base */
+  body {
+    background: #36393f;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0; padding: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    color: #dcddde;
+  }
+
+  h1 {
+    background: #2f3136;
+    margin: 0;
+    padding: 20px;
+    font-weight: 600;
+    font-size: 1.5rem;
+    border-bottom: 1px solid #202225;
+  }
+
+  #chat-box {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  /* Message base */
+  .message {
+    display: flex;
+    gap: 10px;
+    max-width: 600px;
+  }
+
+  /* Left (others) */
+  .message.other {
+    flex-direction: row;
+    align-self: flex-start;
+  }
+
+  /* Right (you) */
+  .message.self {
+    flex-direction: row-reverse;
+    align-self: flex-end;
+  }
+
+  .avatar {
+    width: 40px;
+    height: 40px;
+    background: #7289da;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: 700;
+    color: white;
+    user-select: none;
+    font-size: 1rem;
+  }
+
+  .message.self .avatar {
+    background: #43b581; /* different color for self */
+  }
+
+  .message-content {
+    background: #40444b;
+    border-radius: 8px;
+    padding: 10px 15px;
+    color: #dcddde;
+    word-break: break-word;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.1);
+    flex-grow: 1;
+  }
+
+  .message.self .message-content {
+    background: #3ba55d; /* green for self */
+    color: white;
+  }
+
+  .message-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .username {
+    font-weight: 600;
+  }
+
+  .message.other .username {
+    color: #fff;
+  }
+
+  .message.self .username {
+    color: #d1ffd6;
+  }
+
+  .timestamp {
+    font-size: 0.75rem;
+    color: #b9bbbe;
+  }
+
+  /* Input area */
+  #input-area {
+    background: #2f3136;
+    padding: 15px 20px;
+    border-top: 1px solid #202225;
+    display: flex;
+    gap: 10px;
+  }
+
+  #messageText {
+    flex: 1;
+    border-radius: 5px;
+    border: none;
+    padding: 10px 15px;
+    font-size: 1rem;
+    background: #40444b;
+    color: #dcddde;
+  }
+
+  #messageText:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px #7289da;
+  }
+
+  button {
+    background: #7289da;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    font-weight: 600;
+    padding: 0 20px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  button:hover {
+    background: #5b6eae;
+  }
+</style>
+</head>
+<body>
+  <h1>Python Chat Room</h1>
+  <div id="chat-box"></div>
+  <div id="input-area">
+    <input type="text" id="messageText" placeholder="Type your message..." autocomplete="off" />
+    <button onclick="sendMessage()">Send</button>
+  </div>
+
+  <script>
+  const loc = window.location;
+  const wsProtocol = loc.protocol === "https:" ? "wss:" : "ws:";
+  const wsUrl = `${wsProtocol}//${loc.hostname}:8000/ws`;
+  let ws = new WebSocket(wsUrl);
+
+  const username = "User";  // The other user is "User"
+  let lastSentMessage = "";
+
+  ws.onmessage = function(event) {
+    // If incoming message equals last sent message, ignore it (it's our own echoed message)
+    if(event.data === lastSentMessage) {
+      lastSentMessage = "";
+      return;
+    }
+    addMessage(username, event.data, false); // false = other user's message
+  };
+
+  function addMessage(user, text, isSelf) {
+    let chatBox = document.getElementById('chat-box');
+
+    let messageDiv = document.createElement('div');
+    messageDiv.classList.add('message');
+    messageDiv.classList.add(isSelf ? 'self' : 'other');
+
+    let avatarDiv = document.createElement('div');
+    avatarDiv.classList.add('avatar');
+    avatarDiv.innerText = user.charAt(0).toUpperCase();
+
+    let contentDiv = document.createElement('div');
+    contentDiv.classList.add('message-content');
+
+    let headerDiv = document.createElement('div');
+    headerDiv.classList.add('message-header');
+
+    let usernameSpan = document.createElement('span');
+    usernameSpan.classList.add('username');
+    usernameSpan.innerText = user;
+
+    let timestampSpan = document.createElement('span');
+    timestampSpan.classList.add('timestamp');
+    let now = new Date();
+    timestampSpan.innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+    headerDiv.appendChild(usernameSpan);
+    headerDiv.appendChild(timestampSpan);
+
+    let textDiv = document.createElement('div');
+    textDiv.innerText = text;
+
+    contentDiv.appendChild(headerDiv);
+    contentDiv.appendChild(textDiv);
+
+    messageDiv.appendChild(avatarDiv);
+    messageDiv.appendChild(contentDiv);
+
+    chatBox.appendChild(messageDiv);
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function sendMessage() {
+    let input = document.getElementById("messageText");
+    if (input.value.trim() === "") return;
+    lastSentMessage = input.value;
+    ws.send(lastSentMessage);
+    addMessage("You", lastSentMessage, true);
+    input.value = "";
+    input.focus();
+  }
+  </script>
+</body>
+</html>
